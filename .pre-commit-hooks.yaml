@@ -1,0 +1,21 @@
+- id: stalenum
+  name: stalenum (prose numbers against the committed outputs)
+  description: >-
+    Compare the outputs stored in each staged notebook with the ones at HEAD, and fail
+    when a number typed in the prose matched the old output and the new output differs.
+    Nothing is run.
+  entry: stalenum check --against HEAD --quiet
+  language: python
+  types: [jupyter]
+
+- id: stalenum-exec
+  name: stalenum (re-run the notebooks)
+  description: >-
+    Re-run each staged notebook in a fresh kernel and fail when a number typed in the
+    prose no longer matches what the code prints. Uses the stalenum and the kernel of
+    the environment pre-commit is started from, so that environment needs
+    stalenum[exec] and the libraries of the notebooks.
+  entry: stalenum check --quiet
+  language: system
+  types: [jupyter]
+  require_serial: true

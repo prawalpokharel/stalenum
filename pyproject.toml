@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stalenum"
+version = "0.1.0"
+description = "Re-run notebooks and flag numbers in the prose that no longer match what the code prints."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Prawal Pokharel" }]
+keywords = ["jupyter", "notebook", "reproducibility", "documentation", "testing"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Jupyter",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.optional-dependencies]
+exec = ["nbclient>=0.8", "jupyter_client>=7", "ipykernel>=6.4"]
+dev = ["nbclient>=0.8", "jupyter_client>=7", "ipykernel>=6.4", "pytest>=7", "ruff>=0.5"]
+
+[project.urls]
+Homepage = "https://github.com/prawalpokharel/stalenum"
+Issues = "https://github.com/prawalpokharel/stalenum/issues"
+
+[project.scripts]
+stalenum = "stalenum.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stalenum"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "README.md", "LICENSE", ".pre-commit-hooks.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["kernel: runs a Jupyter kernel (needs the exec extra)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# The source of the fixture notebooks is kept as written, long lines included.
+"tests/fixtures/build.py" = ["E501"]

@@ -1,0 +1,256 @@
+{
+ "seeded.ipynb": [
+  {
+   "cell": 3,
+   "prose": "1,200",
+   "expect": "ok"
+  },
+  {
+   "cell": 3,
+   "prose": "170.0",
+   "expect": "ok"
+  },
+  {
+   "cell": 3,
+   "prose": "8.14",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "11.5%",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "180",
+   "expect": "none"
+  },
+  {
+   "cell": 5,
+   "prose": "10%",
+   "expect": "none"
+  },
+  {
+   "cell": 7,
+   "prose": "5.5e-06",
+   "expect": "ok"
+  },
+  {
+   "cell": 9,
+   "prose": "170.40",
+   "expect": "ok"
+  }
+ ],
+ "edited.ipynb": [
+  {
+   "cell": 3,
+   "prose": "200",
+   "expect": "stale"
+  },
+  {
+   "cell": 3,
+   "prose": "23.22",
+   "expect": "stale"
+  },
+  {
+   "cell": 3,
+   "prose": "5.97",
+   "expect": "stale"
+  },
+  {
+   "cell": 5,
+   "prose": "18.91",
+   "expect": "ok"
+  },
+  {
+   "cell": 7,
+   "prose": "21.5%",
+   "expect": "stale"
+  },
+  {
+   "cell": 7,
+   "prose": "30",
+   "expect": "none"
+  }
+ ],
+ "unseeded.ipynb": [
+  {
+   "cell": 3,
+   "prose": "400",
+   "expect": "ok"
+  },
+  {
+   "cell": 3,
+   "prose": "5,344,531",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "25",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "5,621,632",
+   "expect": "stale"
+  },
+  {
+   "cell": 5,
+   "prose": "5,344,531",
+   "expect": "ok"
+  }
+ ],
+ "rounding.ipynb": [
+  {
+   "cell": 3,
+   "prose": "14.63",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "0.13",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "0.12",
+   "expect": "ok"
+  },
+  {
+   "cell": 7,
+   "prose": "0.50",
+   "expect": "ok"
+  },
+  {
+   "cell": 7,
+   "prose": "82.00",
+   "expect": "ok"
+  },
+  {
+   "cell": 9,
+   "prose": "14.5%",
+   "expect": "ok"
+  },
+  {
+   "cell": 9,
+   "prose": "14.52",
+   "expect": "ok"
+  },
+  {
+   "cell": 11,
+   "prose": "9,974",
+   "expect": "ok"
+  },
+  {
+   "cell": 11,
+   "prose": "1174",
+   "expect": "ok"
+  },
+  {
+   "cell": 13,
+   "prose": "3.2e-5",
+   "expect": "ok"
+  },
+  {
+   "cell": 13,
+   "prose": "3.25 \u00d7 10^-5",
+   "expect": "ok"
+  },
+  {
+   "cell": 13,
+   "prose": "3.247 \\times 10^{-5}",
+   "expect": "ok"
+  },
+  {
+   "cell": 15,
+   "prose": "37.69",
+   "expect": "ok"
+  },
+  {
+   "cell": 15,
+   "prose": "-37.7",
+   "expect": "ok"
+  },
+  {
+   "cell": 17,
+   "prose": "0.45",
+   "expect": "stale"
+  },
+  {
+   "cell": 19,
+   "prose": "0.71",
+   "expect": "stale"
+  },
+  {
+   "cell": 21,
+   "prose": "27.48",
+   "expect": "ok"
+  },
+  {
+   "cell": 23,
+   "prose": "61.37",
+   "expect": "stale"
+  }
+ ],
+ "tables.ipynb": [
+  {
+   "cell": 3,
+   "prose": "73.25",
+   "expect": "ok"
+  },
+  {
+   "cell": 3,
+   "prose": "67.08",
+   "expect": "stale"
+  },
+  {
+   "cell": 3,
+   "prose": "77.75",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "1250",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "4020",
+   "expect": "stale"
+  },
+  {
+   "cell": 5,
+   "prose": "5,270",
+   "expect": "stale"
+  }
+ ],
+ "errors.ipynb": [
+  {
+   "cell": 3,
+   "prose": "4.50",
+   "expect": "ok"
+  },
+  {
+   "cell": 5,
+   "prose": "365",
+   "expect": "unchecked"
+  }
+ ],
+ "ignored.ipynb": [
+  {
+   "cell": 3,
+   "prose": "38.2",
+   "expect": "stale"
+  },
+  {
+   "cell": 3,
+   "prose": "38.2",
+   "expect": "stale"
+  },
+  {
+   "cell": 7,
+   "prose": "55.5",
+   "expect": "none"
+  }
+ ]
+}
