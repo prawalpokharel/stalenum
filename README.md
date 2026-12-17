@@ -17,11 +17,9 @@ notebooks you trust, or in a sandbox. `--no-exec` and `--against` execute nothin
 pip install "stalenum[exec]"
 ```
 
-The package is not on PyPI yet. Until it is, install it with
-`pip install "stalenum[exec] @ git+https://github.com/prawalpokharel/stalenum"`. The
-`exec` extra adds `nbclient`, `jupyter_client` and
-`ipykernel`. Without it the package has no dependencies, and `--no-exec` and `--against`
-still work. Python 3.10 or newer is needed.
+The `exec` extra adds `nbclient`, `jupyter_client` and `ipykernel`. Without it the
+package has no dependencies, and `--no-exec` and `--against` still work. Python 3.10 or
+newer is needed.
 
 ## Demo
 
