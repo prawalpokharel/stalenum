@@ -136,7 +136,7 @@ and fails the run. `--json FILE` writes every prose number that was checked.
 ```yaml
 repos:
   - repo: https://github.com/prawalpokharel/stalenum
-    rev: <tag or commit>
+    rev: v0.1.0
     hooks:
       - id: stalenum
 ```
