@@ -61,20 +61,36 @@ def _stop_kernel(pid: int) -> None:
         os.kill(pid, kill)
 
 
+# How long nbclient's own shutdown of the kernel may take after Ctrl-C. It asks the
+# kernel to stop and kills it after a few seconds, so this is rarely reached.
+_CLEANUP_WAIT = 30.0
+
+
 def _interrupted(client: object) -> bool:
-    """True when nbclient saw SIGINT or SIGTERM and began to shut the kernel down."""
+    """True when nbclient saw SIGINT or SIGTERM and began to shut the kernel down.
+
+    nbclient shuts the kernel down in a task of its own. That task is run to its
+    end here: a task dropped half way is closed by Python later, and its cleanup
+    code then fails and prints a traceback.
+    """
+    import asyncio
+
     cleanup = getattr(client, "_async_cleanup_kernel_future", None)
     if cleanup is None:
         return False
     with contextlib.suppress(Exception):
+        loop = cleanup.get_loop()
         # The tasks that were watching the kernel fail once it is gone. Nobody waits for
         # them any more, and asyncio would print each one as an error on the way out.
-        cleanup.get_loop().set_exception_handler(lambda loop, context: None)
+        loop.set_exception_handler(lambda loop, context: None)
+        if not cleanup.done() and not loop.is_running() and not loop.is_closed():
+            loop.run_until_complete(asyncio.wait({cleanup}, timeout=_CLEANUP_WAIT))
+            if not cleanup.done():
+                cleanup.cancel()
+                loop.run_until_complete(asyncio.wait({cleanup}, timeout=5))
     with contextlib.suppress(Exception):
-        if cleanup.done():
+        if cleanup.done() and not cleanup.cancelled():
             cleanup.exception()  # collect it, so that asyncio does not log it at exit
-        else:
-            cleanup.cancel()
     return True
 
 

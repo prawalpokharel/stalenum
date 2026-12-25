@@ -533,6 +533,53 @@ def test_after_an_interrupt_the_tasks_left_behind_are_not_reported(caplog):
     assert not _interrupted(SimpleNamespace())
 
 
+class _Client:
+    """Stands in for nbclient's NotebookClient, whose cleanup task Ctrl-C starts."""
+
+    def __init__(self):
+        self.km = object()
+        self.finished = False
+
+    async def cleanup(self, gate):
+        try:
+            await gate  # waiting for the kernel to stop
+        finally:
+            # nbclient's own cleanup of a client whose kernel manager is gone
+            self.km.__class__  # noqa: B018
+            self.finished = True
+
+
+def test_after_an_interrupt_the_kernel_cleanup_is_run_to_its_end(monkeypatch):
+    import asyncio
+    import gc
+
+    import stalenum.execute as execute
+
+    def interrupt(stop_kernel, wait=1.0):
+        monkeypatch.setattr(execute, "_CLEANUP_WAIT", wait, raising=False)
+        unraisable = []
+        monkeypatch.setattr(sys, "unraisablehook", unraisable.append)
+        loop = asyncio.new_event_loop()
+        try:
+            client = _Client()
+            gate = loop.create_future()
+            client._async_cleanup_kernel_future = loop.create_task(client.cleanup(gate))
+            loop.run_until_complete(asyncio.sleep(0))  # the cleanup has started
+            client.km = None  # the setup's own cleanup got there first
+            if stop_kernel:
+                loop.call_soon(gate.set_result, None)
+            assert execute._interrupted(client)
+            assert client._async_cleanup_kernel_future.done()
+        finally:
+            loop.close()
+            del client
+            gc.collect()
+        return unraisable
+
+    assert interrupt(stop_kernel=True) == []
+    assert interrupt(stop_kernel=False, wait=0.2) == []  # a kernel that never stops
+
+
 BAD_NUMBERS = [
     ("--timeout", "-1"),
     ("--timeout", "nan"),

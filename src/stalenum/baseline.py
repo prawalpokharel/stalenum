@@ -90,7 +90,12 @@ def _counterparts(current: Notebook, old: Notebook) -> dict[int, Cell]:
 
 
 def _normal(cell: Cell) -> str:
-    return " ".join(cell.source.split())
+    """The source of ``cell`` with blank lines and spaces at line ends left out.
+
+    Indentation is kept, because in Python it decides what the code does.
+    """
+    lines = (line.rstrip() for line in cell.source.splitlines())
+    return "\n".join(line for line in lines if line)
 
 
 def map_outputs(current: Notebook, old: Notebook) -> dict[int, list[dict]]:
@@ -112,9 +117,13 @@ def code_changed(current: Notebook, old: Notebook) -> bool:
     """True when ``current`` does not have the code cells of ``old``, each with the same source.
 
     A print option set in one cell changes what every later cell shows, so one
-    edit anywhere means the two sets of outputs came from different code.
+    edit anywhere means the two sets of outputs came from different code. So
+    does moving a cell: the same cells run in another order.
     """
     now = sum(cell.kind == "code" for cell in current.cells)
     then = sum(cell.kind == "code" for cell in old.cells)
     same = _counterparts(current, old)
-    return not (now == then == len(same)) or bool(edited_cells(current, old))
+    if not (now == then == len(same)):
+        return True
+    order = [same[index].index for index in sorted(same)]
+    return order != sorted(order) or bool(edited_cells(current, old))

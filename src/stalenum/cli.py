@@ -113,8 +113,8 @@ def _parser() -> argparse.ArgumentParser:
         type=float,
         default=600,
         metavar="SEC",
-        help="seconds a cell may run before it is interrupted, rounded up to whole seconds "
-        "(default 600, 0 for no limit)",
+        help="seconds a cell may run before it is interrupted, rounded up to whole seconds, "
+        "at most 30 days (default 600, 0 for no limit)",
     )
     run.add_argument("--cwd", metavar="DIR", help="working directory, default: the notebook's")
 
@@ -140,13 +140,15 @@ def _parser() -> argparse.ArgumentParser:
         "--rtol",
         type=float,
         default=Options.rtol,
-        help="relative change in an output number that does not count as drift (default 1e-6)",
+        help="relative change in an output number that does not count as drift, a finite "
+        "number, 0 or more (default 1e-6)",
     )
     rule.add_argument(
         "--atol",
         type=float,
         default=Options.atol,
-        help="absolute change in an output number that does not count as drift (default 1e-12)",
+        help="absolute change in an output number that does not count as drift, a finite "
+        "number, 0 or more (default 1e-12)",
     )
     rule.add_argument(
         "--near",

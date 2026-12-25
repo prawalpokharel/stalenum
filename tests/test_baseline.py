@@ -15,6 +15,7 @@ from stalenum.baseline import (
     map_outputs,
 )
 from stalenum.check import check_notebook
+from stalenum.notebook import from_dict
 
 git = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
@@ -170,7 +171,7 @@ def test_an_unknown_revision_names_the_revision(repo):
 
 def test_edited_cells_are_those_whose_source_differs():
     old = notebook(("a = 1",), ("print(round(m, 3))", stream("32.922\n")), "Text.")
-    new = notebook(("a  =  1",), ("print(round(m, 1))", stream("32.9\n")), "Text.")
+    new = notebook(("a = 1  \n",), ("print(round(m, 1))", stream("32.9\n")), "Text.")
     assert edited_cells(new, old) == {1}
     assert edited_cells(old, old) == set()
 
@@ -190,7 +191,7 @@ def test_fewer_digits_against_a_file_depend_on_whether_the_code_changed(tmp_path
 def test_code_changed_is_any_cell_edited_added_or_removed():
     old = notebook(("a = 1",), ("print(round(m, 3))", stream("32.922\n")), "Text.")
     assert not code_changed(old, old)
-    assert not code_changed(notebook(("a  =  1",), ("print(round(m, 3))",), "More text."), old)
+    assert not code_changed(notebook(("a = 1  \n",), ("print(round(m, 3))",), "More text."), old)
     assert code_changed(notebook(("a = 2",), ("print(round(m, 3))",), "Text."), old)
     assert code_changed(notebook(("a = 1",), ("print(round(m, 3))",), ("b = 2",)), old)
     assert code_changed(notebook(("print(round(m, 3))",), "Text."), old)
@@ -208,3 +209,45 @@ def test_fewer_digits_after_an_edit_in_another_cell_are_not_dropped_zeros(tmp_pa
     )
     (found,) = check_notebook(tmp_path / "new.ipynb", against=str(tmp_path / "old.ipynb")).findings
     assert found.kind == "unchecked" and "fewer digits" in found.note
+
+
+def test_moving_a_cell_is_a_change_of_code():
+    first = notebook_dict(
+        ("import numpy as np",), ("print(x)",), "The value is 0.1235.", ("np.set()",)
+    )
+    for n, cell in enumerate(first["cells"]):
+        cell["id"] = f"c{n}"
+    moved = {**first, "cells": [first["cells"][i] for i in (0, 3, 1, 2)]}
+    old, new = from_dict(first), from_dict(moved)
+    assert edited_cells(new, old) == set()  # every cell kept its source
+    assert code_changed(new, old)
+    assert not code_changed(old, old)
+
+
+def test_indentation_is_part_of_the_code_but_blank_lines_and_line_ends_are_not():
+    def cells(source):
+        return notebook(("a = 1",), (source,), "Text.")
+
+    old = cells("if False:\n    x = 1\n    np.set_printoptions(precision=2)")
+    assert code_changed(cells("if False:\n    x = 1\nnp.set_printoptions(precision=2)"), old)
+    same = "if False:  \n\n    x = 1\n    np.set_printoptions(precision=2)\n"
+    assert not code_changed(cells(same), old)
+    assert code_changed(cells("if False:\n    x = 1\n    np.set_printoptions(precision=3)"), old)
+
+
+def test_fewer_digits_after_a_cell_was_moved_or_dedented_are_not_dropped_zeros(tmp_path):
+    prose = "The value is 0.1235."
+    before = ("print(np.array([0.123456, 2.5]))", stream("[0.123456 2.5     ]\n"))
+    after = ("print(np.array([0.123456, 2.5]))", stream("[0.12 2.5 ]\n"))
+    option = ("np.set_printoptions(precision=2)",)
+    rewrite(tmp_path / "old.ipynb", ("import numpy as np",), before, prose, option)
+    rewrite(tmp_path / "moved.ipynb", ("import numpy as np",), option, after, prose)
+    hidden = ("if False:\n    x = 1\n    np.set_printoptions(precision=2)",)
+    shown = ("if False:\n    x = 1\nnp.set_printoptions(precision=2)",)
+    rewrite(tmp_path / "hidden.ipynb", ("import numpy as np",), hidden, before, prose)
+    rewrite(tmp_path / "shown.ipynb", ("import numpy as np",), shown, after, prose)
+    for new, old in (("moved", "old"), ("shown", "hidden")):
+        (found,) = check_notebook(
+            tmp_path / f"{new}.ipynb", against=str(tmp_path / f"{old}.ipynb")
+        ).findings
+        assert (found.kind, found.suggestion) == ("unchecked", None), new

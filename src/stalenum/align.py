@@ -100,16 +100,25 @@ def _pair_tokens(
 
 
 def _shifted(
-    a: list[tuple[str, tuple[str, ...]]], i: int, b: list[tuple[str, tuple[str, ...]]], j: int
+    a: list[tuple[str, tuple[str, ...]]],
+    i: int,
+    b: list[tuple[str, tuple[str, ...]]],
+    j: int,
+    once: set[tuple[str, tuple[str, ...]]],
 ) -> tuple[int, int]:
-    """Lines to skip on one side so that the next three lines are the same on both.
+    """Lines to skip on one side so that the lines after the skip are the same on both.
 
     Three lines in a row have to agree, numbers included, so that one repeated
-    value is not taken for a shift. (0, 0) when no such shift is close by.
+    value is not taken for a shift. One line is enough when each output prints
+    it only once (``once``), as in ``align``. (0, 0) when no shift is close by.
     """
     for skip in range(1, _LOOKAHEAD + 1):
         for x, y in ((i + skip, j), (i, j + skip)):
-            if x + 3 <= len(a) and y + 3 <= len(b) and a[x : x + 3] == b[y : y + 3]:
+            if x >= len(a) or y >= len(b) or a[x] != b[y]:
+                continue
+            if a[x] in once or (
+                x + 3 <= len(a) and y + 3 <= len(b) and a[x : x + 3] == b[y : y + 3]
+            ):
                 return x - i, y - j
     return 0, 0
 
@@ -202,6 +211,10 @@ def align(old: OutputView, new: OutputView) -> Alignment:
         tail += 1
     a_end, b_end = len(a_rows) - tail, len(b_rows) - tail
 
+    a_mid, b_mid = a_rows[head:a_end], b_rows[head:b_end]
+    a_count, b_count = Counter(a_mid), Counter(b_mid)
+    once = {row for row, n in a_count.items() if n == 1 and b_count[row] == 1}
+
     if (a_end - head) * (b_end - head) > _MAX_PRODUCT:
         a_part, b_part = a_rows[:a_end], b_rows[:b_end]
         i, j = head, head
@@ -209,7 +222,7 @@ def align(old: OutputView, new: OutputView) -> Alignment:
             if a_keys[i] == b_keys[j]:
                 if a_rows[i][1] != b_rows[j][1]:
                     # Lines that are worded alike hide a line that was added or removed.
-                    skip_a, skip_b = _shifted(a_part, i, b_part, j)
+                    skip_a, skip_b = _shifted(a_part, i, b_part, j, once)
                     i, j = i + skip_a, j + skip_b
                 same(i, j)
                 i, j = i + 1, j + 1
@@ -222,13 +235,11 @@ def align(old: OutputView, new: OutputView) -> Alignment:
         return out
 
     i, j = head, head
-    a_mid, b_mid = a_rows[head:a_end], b_rows[head:b_end]
-    a_count, b_count = Counter(a_mid), Counter(b_mid)
     matcher = SequenceMatcher(None, a_mid, b_mid, autojunk=False)
     for block in matcher.get_matching_blocks():  # the last one is empty and ends both
         x, y = block.a + head, block.b + head
         if 0 < block.size < _ANCHOR_LINES and any(
-            a_count[row] != 1 or b_count[row] != 1 for row in a_rows[x : x + block.size]
+            row not in once for row in a_rows[x : x + block.size]
         ):
             # One or two lines that look unchanged can be a coincidence, unless each of
             # them is printed only once in both outputs.

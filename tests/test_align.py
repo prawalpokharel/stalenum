@@ -229,3 +229,25 @@ def test_one_unchanged_row_that_is_printed_twice_is_not_trusted():
         "\n".join(f"x: {v}" for v in (9.9, 1.5, 7.7, 8.8)),
     )
     assert align(a, b).old_to_new == {0: 0, 1: 1, 2: 2, 3: 3}
+
+
+def test_a_row_printed_once_holds_a_long_output_in_place(no_long_matching):
+    old = [f"{1001 + k}.25" for k in range(1100)]
+    new = ["1000.25", *old]
+    new[2] = "1002.75"
+    new[-1] = "9999.25"
+    a, b = views("\n".join(old), "\n".join(new))
+    found = align(a, b)
+    assert [found.old_to_new[i] for i in range(3)] == [1, 2, 3]
+    d = drift(a, b, found, rtol=1e-6, atol=1e-12)
+    assert (d.changed, d.unpaired_new) == (2, 1)
+    assert d.examples[:2] == [("1002.25", "1002.75"), ("2100.25", "9999.25")]
+
+
+def test_a_value_printed_twice_does_not_hold_a_long_output_in_place(no_long_matching):
+    old = ["x 1.5", "x 1.5", *[f"y {k}.25" for k in range(1100)]]
+    new = ["x 9.5", "x 1.5", "x 7.5", *[f"y {k}.25" for k in range(1100)]]
+    new[-1] = "y 9999.25"
+    a, b = views("\n".join(old), "\n".join(new))
+    found = align(a, b)
+    assert (found.old_to_new[0], found.old_to_new[1]) == (0, 1)

@@ -91,8 +91,9 @@ and "a drop of 37.69" with `-37.691`. The same value with more digits is not a c
 A fresh number with fewer digits is read as having lost trailing zeros, so `0.5` after
 `0.45` is `0.50`. This needs both numbers in the same notation with the leading digit
 in the same place, so not a switch to scientific notation or a step across a power of
-ten. With `--against` it also needs unchanged code. Otherwise the number is `unchecked`
-while the prose still rounds to it.
+ten. With `--against` it also needs unchanged code: the same code cells in the same
+order, with the same text apart from blank lines and spaces at line ends. Otherwise the
+number is `unchecked` while the prose still rounds to it.
 
 Short numbers match by accident, so one-digit numbers are not checked, and two-digit
 and three-digit numbers are only looked for two or three code cells away, in small
@@ -103,9 +104,10 @@ outputs. Longer numbers are looked for in the whole notebook. `--min-digits` and
 ## Where the new outputs come from
 
 - `stalenum check nb.ipynb` re-runs the notebook in its own folder. The file is never
-  written to. A cell that runs past `--timeout` seconds (default 600) is interrupted
-  and listed as a `TimeoutError`. If it ignores the interrupt, its kernel and the
-  processes the cell started are killed, and the notebook is reported as not checked.
+  written to. A cell that runs past `--timeout` seconds (default 600, rounded up to
+  whole seconds, 0 for no limit, at most 30 days) is interrupted and listed as a
+  `TimeoutError`. If it ignores the interrupt, its kernel and the processes the cell
+  started are killed, and the notebook is reported as not checked.
   A process that the cell started in a session of its own keeps running.
 - `stalenum check --no-exec nb.ipynb` only says which prose numbers match a stored
   output. It never reports a stale number.
@@ -178,12 +180,13 @@ the kernel of the environment that pre-commit is started from.
 
 ## What has been verified
 
-- `pytest` passes with 296 tests, including runs in a real kernel, on macOS 26.6
-  (arm64) with Python 3.10, 3.11, 3.12, 3.13, 3.14 and 3.15, and in a Linux (aarch64)
-  container with Python 3.12. On Python 3.10 it also passes with the lowest versions
-  the `exec` extra allows (nbclient 0.8.0, jupyter_client 7.0.0, ipykernel 6.4.0) and
-  with traitlets 5.4.0, jupyter_core 4.12.0 and nbformat 5.1.2 under them. `ruff check`
-  is clean. Everything below was run on macOS with Python 3.12.
+- `pytest` passes with 302 tests, including runs in a real kernel, on macOS 26.6
+  (arm64) with Python 3.12, and with Python 3.10 at the lowest versions the `exec` extra
+  allows (nbclient 0.8.0, jupyter_client 7.0.0, ipykernel 6.4.0) and traitlets 5.4.0.
+  The 296 tests of version 0.1.0 also passed with Python 3.10, 3.11, 3.13, 3.14 and
+  3.15, with jupyter_core 4.12.0 and nbformat 5.1.2, and in a Linux (aarch64) container
+  with Python 3.12. `ruff check` is clean. Everything below was run on macOS with
+  Python 3.12.
 - In the seven notebooks of `tests/fixtures`, all 13 planted stale numbers are reported
   as stale, and none of the other 35 marked numbers is.
 - `pip install .` in a new virtual environment gives a working `stalenum` command.
