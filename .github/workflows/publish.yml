@@ -21,7 +21,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip build twine
-      - run: python -m pip install -e ".[dev]"
+      # The versions the release was tested with, so a new upstream release cannot
+      # fail the upload.
+      - run: python -m pip install -e ".[dev]" "ruff==0.17.8" "pytest==9.2.0"
       - name: Check that the tag matches the package version
         env:
           TAG: ${{ github.event.release.tag_name }}

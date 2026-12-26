@@ -120,6 +120,9 @@ def check_notebook(
         result.notes.extend(run.notes)
         result.executed = run.notebook
         new = _stored_outputs(run.notebook)
+        # The fresh run goes from top to bottom. The stored outputs came from the same
+        # code only if they did too.
+        code_changed = not _baseline.ran_fresh(nb)
 
     result.findings, result.drift, result.errors, result.counts = analyze(
         nb, old, new, options, history=mode == "baseline", code_changed=code_changed

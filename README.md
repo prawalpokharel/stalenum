@@ -91,10 +91,12 @@ and "a drop of 37.69" with `-37.691`. The same value with more digits is not a c
 A fresh number with fewer digits is read as having lost trailing zeros, so `0.5` after
 `0.45` is `0.50`. This needs both numbers in the same notation with the leading digit
 in the same place, so not a switch to scientific notation or a step across a power of
-ten. With `--against` it also needs unchanged code: the same code cells in the same
-order, with the same text apart from blank lines and spaces at line ends, and in both
-versions run from top to bottom, as their execution counts show. Otherwise the number
-is `unchecked` while the prose still rounds to it.
+ten. It also needs stored outputs from one fresh run from the top: the cells that ran
+have the execution counts 1, 2, 3 and so on, as "Restart and Run All", nbclient and
+papermill leave them. With `--against` that holds for both versions, and the code must
+be the same: the same code cells in the same order, with the same text apart from blank
+lines and spaces at line ends. Otherwise the number is `unchecked` while the prose still
+rounds to it.
 
 Short numbers match by accident, so one-digit numbers are not checked, and two-digit
 and three-digit numbers are only looked for two or three code cells away, in small
@@ -132,7 +134,7 @@ and fails the run. `--json FILE` writes every prose number that was checked.
 | 0 | nothing in `--fail-on` was found |
 | 1 | something in `--fail-on` was found (default: `stale,error`) |
 | 2 | a notebook could not be read or run, or the command line was wrong |
-| 130 | interrupted with Ctrl-C |
+| 130 | interrupted with Ctrl-C or stopped with SIGTERM |
 
 ## pre-commit
 
@@ -181,7 +183,7 @@ the kernel of the environment that pre-commit is started from.
 
 ## What has been verified
 
-- `pytest` passes with 306 tests, including runs in a real kernel, on macOS 26.6
+- `pytest` passes with 310 tests, including runs in a real kernel, on macOS 26.6
   (arm64) with Python 3.12, and with Python 3.10 at the lowest versions the `exec` extra
   allows (nbclient 0.8.0, jupyter_client 7.0.0, ipykernel 6.4.0) and traitlets 5.4.0.
   The 296 tests of version 0.1.0 also passed with Python 3.10, 3.11, 3.13, 3.14 and

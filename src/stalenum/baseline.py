@@ -7,7 +7,6 @@ new ones.
 
 from __future__ import annotations
 
-import itertools
 import os
 import subprocess
 from difflib import SequenceMatcher
@@ -15,7 +14,14 @@ from pathlib import Path
 
 from .notebook import Cell, Notebook, NotebookError, load, loads
 
-__all__ = ["BaselineError", "code_changed", "edited_cells", "load_baseline", "map_outputs"]
+__all__ = [
+    "BaselineError",
+    "code_changed",
+    "edited_cells",
+    "load_baseline",
+    "map_outputs",
+    "ran_fresh",
+]
 
 
 class BaselineError(Exception):
@@ -116,17 +122,21 @@ def edited_cells(current: Notebook, old: Notebook) -> set[int]:
     }
 
 
-def _ran_in_order(nb: Notebook) -> bool:
-    """True when the execution counts of the code cells of ``nb`` rise from top to bottom.
+def ran_fresh(nb: Notebook) -> bool:
+    """True when the stored outputs of ``nb`` come from one fresh run, top to bottom.
 
-    A cell without a count was not run, or its count was cleared, so it tells nothing.
+    That is when the cells that ran have the execution counts 1, 2, 3 and so on,
+    in order, as "Restart and Run All", nbclient and papermill leave them. Counts
+    that rise with gaps, or start higher, mean that some cells ran more than once
+    or in a kernel that had already run code. A cell without a count was not
+    run, or its count was cleared, and is left out.
     """
     counts = [
         cell.execution_count
         for cell in nb.cells
         if cell.kind == "code" and isinstance(cell.execution_count, int)
     ]
-    return all(a < b for a, b in itertools.pairwise(counts))
+    return counts == list(range(1, len(counts) + 1))
 
 
 def code_changed(current: Notebook, old: Notebook) -> bool:
@@ -134,9 +144,9 @@ def code_changed(current: Notebook, old: Notebook) -> bool:
 
     A print option set in one cell changes what every later cell shows, so one
     edit anywhere means the two sets of outputs came from different code. So
-    does moving a cell, or running the cells in another order than they stand.
+    does moving a cell, or any run but one fresh run from top to bottom.
     """
-    if not (_ran_in_order(current) and _ran_in_order(old)):
+    if not (ran_fresh(current) and ran_fresh(old)):
         return True
     now = sum(cell.kind == "code" for cell in current.cells)
     then = sum(cell.kind == "code" for cell in old.cells)

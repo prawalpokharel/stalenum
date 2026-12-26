@@ -13,6 +13,7 @@ from stalenum.baseline import (
     edited_cells,
     load_baseline,
     map_outputs,
+    ran_fresh,
 )
 from stalenum.check import check_notebook
 from stalenum.notebook import from_dict
@@ -268,8 +269,25 @@ def test_cells_run_out_of_order_are_a_change_of_code():
     assert code_changed(in_order, _counted(notebook_dict(*cells), [2, 1, 3]))
     # Counts that were never set, or were cleared, say nothing about the order.
     assert not code_changed(_counted(notebook_dict(*cells), [None, None, None]), in_order)
-    assert not code_changed(_counted(notebook_dict(*cells), [5, None, 9]), in_order)
+    assert not code_changed(_counted(notebook_dict(*cells), [1, None, 2]), in_order)
+    # Rising counts with gaps, or not from 1, are not one fresh run.
+    assert code_changed(_counted(notebook_dict(*cells), [5, None, 9]), in_order)
     assert code_changed(_counted(notebook_dict(*cells), [5, None, 5]), in_order)
+
+
+def test_only_one_fresh_run_from_the_top_counts_as_the_same_code():
+    cells = (("import numpy as np",), ("print(x)",), "The value is 0.1235.", ("np.set()",))
+    runs = {
+        (1, 2, 3): True,  # Restart and Run All, nbclient, papermill
+        (None, None, None): True,  # counts cleared
+        (4, 5, 6): False,  # Run All twice in one kernel
+        (1, 4, 5): False,  # Run All, then again from the second cell down
+        (1, 3, 7): False,
+        (2, 3, 4): False,
+        (1, 3, 2): False,
+    }
+    for counts, fresh in runs.items():
+        assert ran_fresh(_counted(notebook_dict(*cells), list(counts))) is fresh, counts
 
 
 def test_fewer_digits_after_an_out_of_order_run_are_not_dropped_zeros(tmp_path):
@@ -313,3 +331,26 @@ def test_a_respaced_cell_next_to_an_inserted_one_keeps_its_old_outputs(tmp_path)
     assert edited_cells(from_dict(new), from_dict(old)) == {2}  # but its code did change
     (found,) = check_notebook(tmp_path / "new.ipynb", against=str(tmp_path / "old.ipynb")).findings
     assert (found.kind, found.suggestion) == ("stale", "0.31")
+
+
+def test_fewer_digits_after_run_all_twice_or_a_partial_rerun_are_not_dropped_zeros(tmp_path):
+    prose = "The value is 0.1235."
+    option = ("np.set_printoptions(precision=2)",)
+
+    def write(name, text, counts):
+        cells = (("import numpy as np",), ("print(x)", stream(text)), prose, option)
+        doc = notebook_dict(*cells)
+        code = [cell for cell in doc["cells"] if cell["cell_type"] == "code"]
+        for cell, count in zip(code, counts, strict=True):
+            cell["execution_count"] = count
+        (tmp_path / name).write_text(json.dumps(doc), encoding="utf-8")
+
+    write("old.ipynb", "[0.123456 2.5     ]\n", [1, 2, 3])
+    against = str(tmp_path / "old.ipynb")
+    for name, counts in (("twice.ipynb", [4, 5, 6]), ("partial.ipynb", [1, 4, 5])):
+        write(name, "[0.12 2.5 ]\n", counts)
+        (found,) = check_notebook(tmp_path / name, against=against).findings
+        assert (found.kind, found.suggestion) == ("unchecked", None), name
+    write("fresh.ipynb", "[0.3 2.5]\n", [1, 2, 3])
+    (found,) = check_notebook(tmp_path / "fresh.ipynb", against=against).findings
+    assert (found.kind, found.suggestion) == ("stale", "0.3000")

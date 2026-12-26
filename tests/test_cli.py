@@ -684,7 +684,8 @@ def test_json_on_a_stream_that_is_not_utf8_is_still_json(tmp_path):
 @needs_kernel
 @pytest.mark.kernel
 @pytest.mark.skipif(sys.platform == "win32", reason="sends SIGINT")
-def test_ctrl_c_during_a_run_stops_everything(tmp_path):
+@pytest.mark.parametrize("sent", ["SIGINT", "SIGTERM"])
+def test_ctrl_c_during_a_run_stops_everything(tmp_path, sent):
     marker = tmp_path / "started.txt"
     source = f"open({str(marker)!r}, 'w').close()\nimport time\ntime.sleep(300)"
     first = write(tmp_path / "a.ipynb", (source,), "One 12.5.")
@@ -700,7 +701,7 @@ def test_ctrl_c_during_a_run_stops_everything(tmp_path):
         while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
             time.sleep(0.2)
         assert marker.exists(), "the first notebook never started"
-        process.send_signal(signal.SIGINT)
+        process.send_signal(getattr(signal, sent))
         out, err = process.communicate(timeout=300)
     finally:
         process.kill()
@@ -756,3 +757,32 @@ def test_the_kernel_is_cleaned_up_once_however_often_it_is_asked():
         assert [t.exception() for t in client._stalenum_cleanups if not t.cancelled()] == [None] * 3
     finally:
         loop.close()
+
+
+@needs_kernel
+@pytest.mark.kernel
+def test_stored_outputs_from_an_out_of_order_run_get_no_zeros_back(tmp_path, capsys):
+    def notebook_with_counts(name, counts):
+        doc = notebook_dict(
+            ("P = 2",),
+            ("print(round(0.123456, P))", stream("0.1235\n")),
+            "The value is 0.1235.",
+            ("P = 4",),
+        )
+        code = [cell for cell in doc["cells"] if cell["cell_type"] == "code"]
+        for cell, count in zip(code, counts, strict=True):
+            cell["execution_count"] = count
+        path = tmp_path / name
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        return path
+
+    # The print ran last, after P = 4, so 0.1235 was right. The fresh run prints 0.12.
+    stored = notebook_with_counts("ooo.ipynb", [1, 3, 2])
+    assert main(["check", str(stored), "--json", "-"]) == 0
+    (found,) = json.loads(capsys.readouterr().out)["notebooks"][0]["findings"]
+    assert (found["kind"], found.get("suggestion")) == ("unchecked", None)
+    # Counts 1, 2, 3 say the print ran before P = 4, so its 0.1235 is now 0.12.
+    fresh = notebook_with_counts("fresh.ipynb", [1, 2, 3])
+    assert main(["check", str(fresh), "--json", "-"]) == 1
+    (found,) = json.loads(capsys.readouterr().out)["notebooks"][0]["findings"]
+    assert (found["kind"], found.get("suggestion")) == ("stale", "0.1200")
