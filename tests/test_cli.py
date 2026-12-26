@@ -722,3 +722,37 @@ def test_the_report_cannot_be_written_over_the_file_it_is_compared_with(tmp_path
     report = tmp_path / "report.json"
     assert main(["check", str(nb), "--against", str(old), "--json", str(report)]) == 0
     assert json.loads(report.read_text())["notebooks"][0]["mode"] == "baseline"
+
+
+def test_the_kernel_is_cleaned_up_once_however_often_it_is_asked():
+    import asyncio
+
+    from stalenum.execute import _cleanup_once, _interrupted
+
+    class Client:
+        def __init__(self):
+            self.km = object()
+            self.runs = 0
+
+        async def _async_cleanup_kernel(self):
+            self.runs += 1
+            await asyncio.sleep(0.05)
+            assert self.km is not None, "cleaned up twice"
+            self.km = None
+
+    loop = asyncio.new_event_loop()
+    try:
+        client = Client()
+        _cleanup_once(client)
+        # Two Ctrl-C in a row, then nbclient's own cleanup at the end of the run.
+        first = loop.create_task(client._async_cleanup_kernel())
+        client._async_cleanup_kernel_future = loop.create_task(client._async_cleanup_kernel())
+        loop.run_until_complete(asyncio.sleep(0))
+        first.cancel()  # a cancelled request does not cancel the cleanup
+        loop.run_until_complete(client._async_cleanup_kernel())
+        assert _interrupted(client)
+        assert client.runs == 1 and client.km is None
+        assert all(task.done() for task in client._stalenum_cleanups)
+        assert [t.exception() for t in client._stalenum_cleanups if not t.cancelled()] == [None] * 3
+    finally:
+        loop.close()

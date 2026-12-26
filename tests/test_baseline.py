@@ -251,3 +251,65 @@ def test_fewer_digits_after_a_cell_was_moved_or_dedented_are_not_dropped_zeros(t
             tmp_path / f"{new}.ipynb", against=str(tmp_path / f"{old}.ipynb")
         ).findings
         assert (found.kind, found.suggestion) == ("unchecked", None), new
+
+
+def _counted(nb_dict, counts):
+    code = [cell for cell in nb_dict["cells"] if cell["cell_type"] == "code"]
+    for cell, count in zip(code, counts, strict=True):
+        cell["execution_count"] = count
+    return from_dict(nb_dict)
+
+
+def test_cells_run_out_of_order_are_a_change_of_code():
+    cells = (("import numpy as np",), ("print(x)",), "The value is 0.1235.", ("np.set()",))
+    in_order = _counted(notebook_dict(*cells), [1, 2, 3])
+    assert not code_changed(in_order, in_order)
+    assert code_changed(_counted(notebook_dict(*cells), [1, 4, 3]), in_order)
+    assert code_changed(in_order, _counted(notebook_dict(*cells), [2, 1, 3]))
+    # Counts that were never set, or were cleared, say nothing about the order.
+    assert not code_changed(_counted(notebook_dict(*cells), [None, None, None]), in_order)
+    assert not code_changed(_counted(notebook_dict(*cells), [5, None, 9]), in_order)
+    assert code_changed(_counted(notebook_dict(*cells), [5, None, 5]), in_order)
+
+
+def test_fewer_digits_after_an_out_of_order_run_are_not_dropped_zeros(tmp_path):
+    prose = "The value is 0.1235."
+    option = ("np.set_printoptions(precision=2)",)
+
+    def write(name, text, counts):
+        cells = (("import numpy as np",), ("print(x)", stream(text)), prose, option)
+        doc = notebook_dict(*cells)
+        code = [cell for cell in doc["cells"] if cell["cell_type"] == "code"]
+        for cell, count in zip(code, counts, strict=True):
+            cell["execution_count"] = count
+        (tmp_path / name).write_text(json.dumps(doc), encoding="utf-8")
+
+    write("old.ipynb", "[0.123456 2.5     ]\n", [1, 2, 3])
+    write("rerun.ipynb", "[0.12 2.5 ]\n", [1, 4, 3])
+    write("same.ipynb", "[0.12346 2.5    ]\n", [1, 2, 3])
+    against = str(tmp_path / "old.ipynb")
+    (found,) = check_notebook(tmp_path / "rerun.ipynb", against=against).findings
+    assert (found.kind, found.suggestion) == ("unchecked", None)
+    (found,) = check_notebook(tmp_path / "same.ipynb", against=against).findings
+    assert found.kind == "verified"
+
+
+def _without_ids(*cells):
+    doc = notebook_dict(*cells)
+    for cell in doc["cells"]:
+        del cell["id"]
+    return doc
+
+
+def test_a_respaced_cell_next_to_an_inserted_one_keeps_its_old_outputs(tmp_path):
+    prose = "Dropout is 0.25 here."
+    old = _without_ids(("m = rate()",), ("print(round(m,  2))", stream("0.25\n")), prose)
+    new = _without_ids(
+        ("m = rate()",), ("import time",), ("print(round(m, 2))", stream("0.31\n")), prose
+    )
+    (tmp_path / "old.ipynb").write_text(json.dumps(old), encoding="utf-8")
+    (tmp_path / "new.ipynb").write_text(json.dumps(new), encoding="utf-8")
+    assert map_outputs(from_dict(new), from_dict(old))[2] == [stream("0.25\n")]
+    assert edited_cells(from_dict(new), from_dict(old)) == {2}  # but its code did change
+    (found,) = check_notebook(tmp_path / "new.ipynb", against=str(tmp_path / "old.ipynb")).findings
+    assert (found.kind, found.suggestion) == ("stale", "0.31")

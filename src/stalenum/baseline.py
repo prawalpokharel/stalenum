@@ -7,6 +7,7 @@ new ones.
 
 from __future__ import annotations
 
+import itertools
 import os
 import subprocess
 from difflib import SequenceMatcher
@@ -80,8 +81,10 @@ def _counterparts(current: Notebook, old: Notebook) -> dict[int, Cell]:
             if cell.id in prev_ids:
                 mapped[cell.index] = prev_ids[cell.id]
         return mapped
-    a = [_normal(cell) for cell in prev]
-    b = [_normal(cell) for cell in cur]
+    # Cells are paired by their words alone, so that a cell that was only
+    # re-spaced is still the same cell. Whether its code changed is _normal's job.
+    a = [" ".join(cell.source.split()) for cell in prev]
+    b = [" ".join(cell.source.split()) for cell in cur]
     for tag, i1, i2, j1, j2 in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
             for k in range(i2 - i1):
@@ -113,13 +116,28 @@ def edited_cells(current: Notebook, old: Notebook) -> set[int]:
     }
 
 
+def _ran_in_order(nb: Notebook) -> bool:
+    """True when the execution counts of the code cells of ``nb`` rise from top to bottom.
+
+    A cell without a count was not run, or its count was cleared, so it tells nothing.
+    """
+    counts = [
+        cell.execution_count
+        for cell in nb.cells
+        if cell.kind == "code" and isinstance(cell.execution_count, int)
+    ]
+    return all(a < b for a, b in itertools.pairwise(counts))
+
+
 def code_changed(current: Notebook, old: Notebook) -> bool:
     """True when ``current`` does not have the code cells of ``old``, each with the same source.
 
     A print option set in one cell changes what every later cell shows, so one
     edit anywhere means the two sets of outputs came from different code. So
-    does moving a cell: the same cells run in another order.
+    does moving a cell, or running the cells in another order than they stand.
     """
+    if not (_ran_in_order(current) and _ran_in_order(old)):
+        return True
     now = sum(cell.kind == "code" for cell in current.cells)
     then = sum(cell.kind == "code" for cell in old.cells)
     same = _counterparts(current, old)

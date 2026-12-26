@@ -66,6 +66,34 @@ def _stop_kernel(pid: int) -> None:
 _CLEANUP_WAIT = 30.0
 
 
+def _cleanup_once(client: object) -> None:
+    """Make nbclient shut the kernel down once, however often it is asked to.
+
+    Each SIGINT and the end of the run each start nbclient's cleanup. Two of
+    them at once race, and the loser fails on a kernel manager the winner has
+    already dropped. Every request now waits on the first cleanup instead. All
+    the tasks are kept on the client, so that ``_interrupted`` can see them end.
+    """
+    import asyncio
+
+    original = client._async_cleanup_kernel  # type: ignore[attr-defined]
+    shared: list[asyncio.Future] = []
+    tasks: list[asyncio.Future] = []
+
+    async def cleanup_kernel() -> None:
+        caller = asyncio.current_task()
+        if caller is not None:
+            tasks.append(caller)
+        if not shared:
+            shared.append(asyncio.ensure_future(original()))
+            tasks.append(shared[0])
+        # shield: a cancelled caller must not cancel the cleanup the others wait on
+        await asyncio.shield(shared[0])
+
+    client._async_cleanup_kernel = cleanup_kernel  # type: ignore[attr-defined]
+    client._stalenum_cleanups = tasks  # type: ignore[attr-defined]
+
+
 def _interrupted(client: object) -> bool:
     """True when nbclient saw SIGINT or SIGTERM and began to shut the kernel down.
 
@@ -78,19 +106,25 @@ def _interrupted(client: object) -> bool:
     cleanup = getattr(client, "_async_cleanup_kernel_future", None)
     if cleanup is None:
         return False
+    # The cleanup each SIGINT started, and the one they share (see _cleanup_once).
+    tasks = {cleanup, *getattr(client, "_stalenum_cleanups", ())}
     with contextlib.suppress(Exception):
         loop = cleanup.get_loop()
         # The tasks that were watching the kernel fail once it is gone. Nobody waits for
         # them any more, and asyncio would print each one as an error on the way out.
         loop.set_exception_handler(lambda loop, context: None)
-        if not cleanup.done() and not loop.is_running() and not loop.is_closed():
-            loop.run_until_complete(asyncio.wait({cleanup}, timeout=_CLEANUP_WAIT))
-            if not cleanup.done():
-                cleanup.cancel()
-                loop.run_until_complete(asyncio.wait({cleanup}, timeout=5))
-    with contextlib.suppress(Exception):
-        if cleanup.done() and not cleanup.cancelled():
-            cleanup.exception()  # collect it, so that asyncio does not log it at exit
+        pending = {task for task in tasks if not task.done()}
+        if pending and not loop.is_running() and not loop.is_closed():
+            loop.run_until_complete(asyncio.wait(pending, timeout=_CLEANUP_WAIT))
+            pending = {task for task in pending if not task.done()}
+            if pending:
+                for task in pending:
+                    task.cancel()
+                loop.run_until_complete(asyncio.wait(pending, timeout=5))
+    for task in tasks:
+        with contextlib.suppress(Exception):
+            if task.done() and not task.cancelled():
+                task.exception()  # collect it, so that asyncio does not log it at exit
     return True
 
 
@@ -265,6 +299,7 @@ def execute(
         on_cell_execute=cell_started,
         on_cell_executed=cell_ended,  # on_cell_complete fires when the request is sent
     )
+    _cleanup_once(client)
     watchdog = threading.Thread(target=watch, daemon=True) if timeout is not None else None
     started = time.monotonic()
     # The kernel's own log goes to a scratch file, and is shown only if the run fails.
