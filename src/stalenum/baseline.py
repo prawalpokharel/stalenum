@@ -128,14 +128,19 @@ def ran_fresh(nb: Notebook) -> bool:
     That is when the cells that ran have the execution counts 1, 2, 3 and so on,
     in order, as "Restart and Run All", nbclient and papermill leave them. Counts
     that rise with gaps, or start higher, mean that some cells ran more than once
-    or in a kernel that had already run code. A cell without a count was not
-    run, or its count was cleared, and is left out.
+    or in a kernel that had already run code. A cell with neither a count nor
+    outputs did not run, and is left out. A cell with outputs and no count had
+    its count cleared, as ``nbstripout --keep-output`` does, so the order of the
+    run is not known and it is not taken as fresh.
     """
-    counts = [
-        cell.execution_count
-        for cell in nb.cells
-        if cell.kind == "code" and isinstance(cell.execution_count, int)
-    ]
+    counts = []
+    for cell in nb.cells:
+        if cell.kind != "code":
+            continue
+        if isinstance(cell.execution_count, int):
+            counts.append(cell.execution_count)
+        elif cell.outputs:
+            return False
     return counts == list(range(1, len(counts) + 1))
 
 

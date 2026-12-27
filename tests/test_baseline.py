@@ -354,3 +354,31 @@ def test_fewer_digits_after_run_all_twice_or_a_partial_rerun_are_not_dropped_zer
     write("fresh.ipynb", "[0.3 2.5]\n", [1, 2, 3])
     (found,) = check_notebook(tmp_path / "fresh.ipynb", against=against).findings
     assert (found.kind, found.suggestion) == ("stale", "0.3000")
+
+
+def test_outputs_whose_counts_were_cleared_are_not_from_a_known_run(tmp_path):
+    # nbstripout --keep-output clears the counts and keeps the outputs.
+    cells = (("import numpy as np",), ("print(x)", stream("[0.12 2.5 ]\n")), "The value is 0.1235.")
+    kept = notebook_dict(*cells)
+    assert ran_fresh(from_dict(kept))
+    for cell in kept["cells"]:
+        if cell["cell_type"] == "code":
+            cell["execution_count"] = None
+    assert not ran_fresh(from_dict(kept))
+    assert ran_fresh(notebook(("a = 1",), ("b = 2",), "No outputs, no counts."))
+
+    prose = "The value is 0.1235."
+    option = ("np.set_printoptions(precision=2)",)
+    old = notebook_dict(
+        ("import numpy as np",), ("print(x)", stream("[0.123456 2.5]\n")), prose, option
+    )
+    new = notebook_dict(
+        ("import numpy as np",), ("print(x)", stream("[0.12 2.5 ]\n")), prose, option
+    )
+    for cell in new["cells"]:
+        if cell["cell_type"] == "code":
+            cell["execution_count"] = None
+    (tmp_path / "old.ipynb").write_text(json.dumps(old), encoding="utf-8")
+    (tmp_path / "new.ipynb").write_text(json.dumps(new), encoding="utf-8")
+    (found,) = check_notebook(tmp_path / "new.ipynb", against=str(tmp_path / "old.ipynb")).findings
+    assert (found.kind, found.suggestion) == ("unchecked", None)

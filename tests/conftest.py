@@ -33,17 +33,19 @@ def error(name: str, message: str = "") -> dict:
 def notebook_dict(*cells: str | tuple) -> dict:
     """A notebook from markdown strings and ``(source, outputs...)`` code tuples."""
     body = []
+    ran = 0  # a code cell with outputs gets the next count, as one run from the top gives
     for n, cell in enumerate(cells):
         if isinstance(cell, str):
             body.append({"cell_type": "markdown", "id": f"c{n}", "metadata": {}, "source": cell})
         else:
             source, *outputs = cell
+            ran += bool(outputs)
             body.append(
                 {
                     "cell_type": "code",
                     "id": f"c{n}",
                     "metadata": {},
-                    "execution_count": None,
+                    "execution_count": ran if outputs else None,
                     "source": source,
                     "outputs": list(outputs),
                 }

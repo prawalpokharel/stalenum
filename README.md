@@ -93,10 +93,11 @@ A fresh number with fewer digits is read as having lost trailing zeros, so `0.5`
 in the same place, so not a switch to scientific notation or a step across a power of
 ten. It also needs stored outputs from one fresh run from the top: the cells that ran
 have the execution counts 1, 2, 3 and so on, as "Restart and Run All", nbclient and
-papermill leave them. With `--against` that holds for both versions, and the code must
-be the same: the same code cells in the same order, with the same text apart from blank
-lines and spaces at line ends. Otherwise the number is `unchecked` while the prose still
-rounds to it.
+papermill leave them. A cell with outputs and no count, as `nbstripout --keep-output`
+leaves it, is not from a known run. With `--against` that holds for both versions, and
+the code must be the same: the same code cells in the same order, with the same text
+apart from blank lines and spaces at line ends. Otherwise the number is `unchecked`
+while the prose still rounds to it.
 
 Short numbers match by accident, so one-digit numbers are not checked, and two-digit
 and three-digit numbers are only looked for two or three code cells away, in small
@@ -134,7 +135,7 @@ and fails the run. `--json FILE` writes every prose number that was checked.
 | 0 | nothing in `--fail-on` was found |
 | 1 | something in `--fail-on` was found (default: `stale,error`) |
 | 2 | a notebook could not be read or run, or the command line was wrong |
-| 130 | interrupted with Ctrl-C or stopped with SIGTERM |
+| 130 | interrupted with Ctrl-C, or stopped with SIGTERM while a notebook runs |
 
 ## pre-commit
 
@@ -175,6 +176,14 @@ the kernel of the environment that pre-commit is started from.
 - Rows that are worded alike are held in place by rows that kept their values: three
   or more in a row, or one that each output prints only once. Where a row was added
   and no such row is near it, the rows after it are paired one place off.
+- SIGTERM outside a kernel run, such as with `--against` or between two notebooks,
+  ends stalenum with the shell's code 143 and no message.
+- A code cell that never ran but sits above cells that did, with counts such as 1, none,
+  2, still counts as one fresh run. The re-run executes that cell, so the fresh output
+  can differ for that reason alone.
+- papermill run with `-p` gives its injected-parameters cell a new id each time, so
+  `--against` between two papermill outputs sees changed code, and a number with fewer
+  digits is `unchecked`.
 - An unseeded cell gives a different number on every run, so its prose is reported
   every time. Seed the cell or switch the check off for that sentence.
 - Numbers written as words, numbers in images and fractions such as "1/3" are not read.
@@ -183,7 +192,7 @@ the kernel of the environment that pre-commit is started from.
 
 ## What has been verified
 
-- `pytest` passes with 310 tests, including runs in a real kernel, on macOS 26.6
+- `pytest` passes with 311 tests, including runs in a real kernel, on macOS 26.6
   (arm64) with Python 3.12, and with Python 3.10 at the lowest versions the `exec` extra
   allows (nbclient 0.8.0, jupyter_client 7.0.0, ipykernel 6.4.0) and traitlets 5.4.0.
   The 296 tests of version 0.1.0 also passed with Python 3.10, 3.11, 3.13, 3.14 and
